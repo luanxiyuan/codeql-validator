@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="token" content="{{TOKEN}}">
+<title>CodeQL Validator</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- Sidebar: repositories + CodeQL status -->
+  <aside class="side">
+    <div class="brand">
+      <svg class="ic accent" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+      <span>CodeQL Validator</span>
+    </div>
+    <div class="side-head"><span>Repositories</span>
+      <button id="repoNew" class="icon-btn" title="Add repository"><svg class="ic" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+    </div>
+    <nav id="repoNav" class="repo-nav"></nav>
+    <div class="side-foot">
+      <button id="cliCard" class="cli-card" title="CodeQL CLI and updates">
+        <span class="cli-dot" id="cliDot"></span>
+        <span class="cli-text"><b id="cliTitle">CodeQL</b><small id="cliSub">checking…</small></span>
+        <svg class="ic" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      </button>
+    </div>
+    <div id="sideResizer" class="resizer" role="separator" aria-orientation="vertical" title="Drag to resize · double-click to reset"></div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+    <!-- no repository yet -->
+    <div id="emptyApp" class="empty" hidden>
+      <svg class="ic big" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      <h2>Add your first repository</h2>
+      <p>Pick a local folder, run the same CodeQL scan as CI, then check that the alert you fixed is gone.</p>
+      <button class="btn primary" id="emptyAdd">Add repository</button>
+    </div>
+
+    <div id="repoView" hidden>
+      <header class="top">
+        <div class="top-l">
+          <div class="title-row">
+            <h1 id="repoName"></h1>
+            <button id="repoDelete" class="icon-btn" title="Remove repository"><svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg></button>
+            <button id="repoEdit" class="icon-btn" title="Repository settings"><svg class="ic" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></button>
+          </div>
+          <div class="sub mono" id="repoPath"></div>
+        </div>
+        <div class="top-r">
+          <div class="select-wrap"><select id="scanSelect" title="Scan history"></select></div>
+          <button id="scanDelete" class="icon-btn" title="Delete this scan result"><svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg></button>
+          <div class="split">
+            <button class="btn primary" id="scanRun"><svg class="ic" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg><span id="scanRunLabel">Run scan</span></button>
+            <button class="btn primary caret" id="scanLangsBtn" title="Choose languages"><svg class="ic" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+            <div id="langPop" class="pop" hidden></div>
+          </div>
+        </div>
+      </header>
+
+      <div id="gitBar" class="gitbar" hidden></div>
+
+      <!-- Rule check: the main task -->
+      <section class="card check">
+        <label class="check-label" for="ruleInput">Check a rule</label>
+        <div class="combo" id="ruleCombo">
+          <svg class="ic lead" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="ruleInput" type="text" placeholder="Type the rule you fixed, e.g. java/sensitive-log" autocomplete="off" spellcheck="false">
+          <kbd id="slashHint">/</kbd>
+          <button id="ruleClear" class="icon-btn clear" title="Clear" hidden><svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+          <ul id="ruleList" class="rule-list" hidden></ul>
+        </div>
+        <div id="verdict" class="verdict" hidden></div>
+        <div id="quick" class="quick"></div>
+      </section>
+
+      <section class="filters">
+        <div class="sev-filter"><span class="sev-label">Severity</span><div id="sevChips" class="sev-pills"></div></div>
+        <select id="langFilter"><option value="">All languages</option></select>
+        <input id="pathFilter" type="text" placeholder="Filter by file path" spellcheck="false">
+        <input id="textFilter" type="text" placeholder="Search message" spellcheck="false">
+        <button id="clearFilters" class="btn ghost small">Reset</button>
+      </section>
+
+      <div class="summary"><span><span id="resSummary"></span><span id="resCompare" class="cmp muted"></span></span><span class="row"><span id="resMeta" class="muted"></span><button id="copyAll" class="btn small" hidden title="Copy the alerts currently shown as one prompt for an AI assistant"></button></span></div>
+      <div id="alerts" class="alerts"></div>
+    </div>
+  </main>
+
+  <!-- Job drawer (scan / update log) -->
+  <aside id="drawer" class="drawer" hidden>
+    <div class="drawer-head">
+      <div><b id="jobTitle">Job</b><div class="sub" id="jobStatus"></div></div>
+      <div class="row">
+        <button id="jobCancel" class="btn danger small" hidden>Cancel</button>
+        <button id="drawerClose" class="icon-btn" title="Hide"><svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+    </div>
+    <pre id="jobLog" class="log"></pre>
+  </aside>
+</div>
+
+<!-- running job pill -->
+<button id="jobPill" class="pill" hidden><span class="spin"></span><span id="jobPillText">Scanning…</span></button>
+
+<!-- Repository dialog -->
+<div class="modal" id="repoModal" hidden>
+  <div class="dialog">
+    <div class="dialog-head"><h3 id="repoFormTitle">Add repository</h3>
+      <button class="icon-btn" data-close="repoModal"><svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="dialog-body">
+      <label class="field">Local folder
+        <div class="row">
+          <input id="fPath" type="text" class="grow" placeholder="/Users/you/code/my-repo" spellcheck="false">
+          <button class="btn" id="fBrowse">Browse</button>
+          <button class="btn" id="fDetect">Detect</button>
+        </div>
+        <small>Detect fills languages, query suite and build command from the repository's CodeQL workflow.</small>
+      </label>
+      <div class="two">
+        <label class="field">Name <input id="fName" type="text"></label>
+        <label class="field">Query suite <select id="fSuite"></select></label>
+      </div>
+      <div class="field">Languages <div id="fLangs" class="chips"></div></div>
+      <label class="field">Java / Kotlin build command
+        <input id="fBuild" type="text" placeholder="./gradlew --no-daemon --no-build-cache clean assembleDebug" spellcheck="false">
+        <small>Runs in the repository root, like the CI build (several minutes; rewrites build output). Leave empty to skip the build.</small>
+      </label>
+      <div id="fOtherBuilds"></div>
+      <label class="field">Ignore paths <small>one glob per line</small>
+        <textarea id="fExcludes" rows="3" spellcheck="false"></textarea>
+      </label>
+      <div id="fError" class="error"></div>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn danger-text" id="fDelete" hidden>Remove</button>
+      <span class="grow"></span>
+      <button class="btn" data-close="repoModal">Cancel</button>
+      <button class="btn primary" id="fSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Folder browser (used when the native dialog is unavailable) -->
+<div class="modal" id="browseModal" hidden>
+  <div class="dialog narrow">
+    <div class="dialog-head"><h3>Choose a folder</h3>
+      <button class="icon-btn" data-close="browseModal"><svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="dialog-body"><div id="browsePath" class="sub mono"></div><div id="browseList" class="browse"></div></div>
+    <div class="dialog-foot"><button class="btn" id="browseUp">Up</button><span class="grow"></span>
+      <button class="btn primary" id="browseChoose">Use this folder</button></div>
+  </div>
+</div>
+
+<!-- CodeQL dialog -->
+<div class="modal" id="cliModal" hidden>
+  <div class="dialog">
+    <div class="dialog-head"><h3>CodeQL CLI</h3>
+      <button class="icon-btn" data-close="cliModal"><svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="dialog-body">
+      <dl class="kv" id="cliTable"></dl>
+      <p class="muted" id="cliNote"></p>
+      <div class="row">
+        <button class="btn" id="cliCheck">Check for updates</button>
+        <button class="btn primary" id="cliUpdate" hidden></button>
+      </div>
+      <h4>Automatic updates</h4>
+      <label class="switch"><input type="checkbox" id="sAutoCheck"><i></i><span>Check GitHub for a new CodeQL release regularly</span></label>
+      <label class="switch"><input type="checkbox" id="sBeforeScan"><i></i><span>Check before every scan</span></label>
+      <label class="switch"><input type="checkbox" id="sAutoInstall"><i></i><span>Install updates automatically</span></label>
+      <label class="inline">Check every <input type="number" id="sInterval" min="1" max="168"> hours</label>
+      <small class="muted">Without the window: <code>./run.sh --update</code></small>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

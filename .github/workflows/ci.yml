@@ -1,0 +1,66 @@
+# Checks every change on macOS and Windows and builds both installers as downloadable artifacts.
+# NOTE: written 2026-12-18 and not yet run (the repository had no remote). The first run is also the first real Windows build: see docs/backlog.md U1.
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - name: compile + node --check + unit/API/UI-smoke tests
+        run: python check.py
+
+  build-windows:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: build portable zip + installer (Inno Setup 6 is preinstalled on the runner image)
+        shell: pwsh
+        run: ./build_exe.ps1
+      - name: smoke-run the built exe (the HTTP server must answer and serve the bundled UI)
+        shell: pwsh
+        run: |
+          $env:CODEQL_VALIDATOR_HOME = Join-Path $env:RUNNER_TEMP "cv-home"
+          $p = Start-Process -FilePath "dist\CodeQL Validator\CodeQL Validator.exe" -ArgumentList "--port","8766" -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
+            Start-Sleep -Seconds 1
+            try { $ok = (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8766/").Content -match "CodeQL Validator" } catch {}
+          }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "the built exe did not serve the UI within 60 s" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: |
+            dist/CodeQL-Validator-*-setup.exe
+            dist/CodeQL-Validator-*-portable.zip
+
+  build-macos:
+    needs: check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: build the DMG
+        run: ./build_dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: dist/CodeQL-Validator-*.dmg
